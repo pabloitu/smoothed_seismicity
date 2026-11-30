@@ -1,6 +1,12 @@
 # Smoothed seismicity model
 
 
+## Install
+
+```
+pip install -e .            # add [raster] for write_raster, [dev] for pytest
+```
+
 ## Inputs
 
 The catalog needs `lon`, `lat`, `depth`, `time`, `mag` (rename via the
@@ -12,7 +18,7 @@ If depth is wanted for the intraslab source model, use the Slab2.0 `.xyz` file. 
 ## Create SSM
 
 ```
-cd runs
+cd examples
 python run_ssm_intraslab.py
 python run_ssm_crustal.py
 ```
@@ -44,14 +50,26 @@ For crustal, depth, upper-seismogenic-depth (USD), and LSD are constants set at 
 ## Choosing the kernel
 
 `smoothing.optimize_kernel(events, grid, split_date=..., kernel="adaptive")`
-splits the catalog at `split_date`, fits the SSM on the training subset for
-each candidate, rescales the forecast to the observed test count (CSEP
-S-test), and reports the spatial Poisson log-likelihood. The candidate
-maximising logL wins.
+splits the catalog at `split_date`, smooths the training subset for each
+candidate, scales the forecast to the observed test count (CSEP S-test) and
+reports the spatial Poisson log-likelihood of the test events that fall inside
+the grid (events outside are counted in `n_test_outside`, not moved to an edge
+cell). It also returns the log-likelihood of a uniform map for reference.
 
 `kernel="adaptive"` ranges over `n_neighbors`; `kernel="fixed"` ranges over
-`sigma_km`. The (a, b) prefactor cancels between candidates, which is why
+`sigma_km`. `shape="gauss"` swaps the power-law kernel for a Gaussian one.
+By default (`select="first"`) the pick is the first local maximum from the
+smallest candidate; `select="max"` takes the global maximum, and `n_min` keeps
+small candidates out of the pick. `event_weights` weights both the training
+sum and the test counts. The (a, b) prefactor cancels between candidates, so
 this is purely about spatial pattern.
+
+`smoothing.edge_share(...)` reports how much of the smoothed rate would fall
+outside the grid; `compute_ssm` normalizes each kernel over the grid, so that
+share ends up in the edge cells.
+
+`build_sources` needs `mmax - mmin` to be a multiple of the bin width (OpenQuake's
+`EvenlyDiscretizedMFD` has equal bins); `min_mag` is written as the first bin centre.
 
 
 ## References

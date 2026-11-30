@@ -73,6 +73,9 @@ def truncated_gr(rates_raw, a, b, mmin, mmax, delta_m):
 
     edges = np.append(np.arange(mmin, mmax - 1e-6, delta_m), mmax)
     n_bins = len(edges) - 1
+    if not np.isclose(edges[-1] - edges[-2], delta_m, atol=1e-6):
+        print(f"truncated GR: last bin is {edges[-1] - edges[-2]:.3f} wide, not {delta_m}; "
+              f"build_sources needs equal bins")
 
     rates = np.zeros((rates_raw.size, n_bins), float)
     for i in range(n_bins):

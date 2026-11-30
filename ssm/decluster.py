@@ -12,17 +12,28 @@ class GKResult:
     cluster_id: np.ndarray
 
 
-def gk74_windows(mag):
-    """Gardner & Knopoff (1974) windows in km / days, Teng & Baker (2019) form."""
+def gk74_windows(mag, window="gk"):
+    """
+    Aftershock windows in km / days of van Stiphout et al. (2012, eqs. 1-3):
+    Gardner & Knopoff (1974) ("gk", the Teng & Baker 2019 form),
+    Gruenthal ("gruenthal") and Uhrhammer (1986) ("uhrhammer").
+    """
     m = np.asarray(mag, dtype=float)
+    if window == "gruenthal":
+        L = np.exp(1.77 + np.sqrt(0.037 + 1.02 * m))
+        T = np.where(m >= 6.5, 10.0 ** (2.8 + 0.024 * m),
+                     np.abs(np.exp(-3.95 + np.sqrt(0.62 + 17.32 * m))))
+        return L, T
+    if window == "uhrhammer":
+        return np.exp(-1.024 + 0.804 * m), np.exp(-2.87 + 1.235 * m)
+    if window != "gk":
+        raise ValueError(f"unknown window: {window}")
     L = 10.0 ** (0.1238 * m + 0.983)
-    T_hi = 10.0 ** (0.032 * m + 2.7389)
-    T_lo = 10.0 ** (0.5409 * m - 0.547)
-    T = np.where(m >= 6.5, T_hi, T_lo)
+    T = np.where(m >= 6.5, 10.0 ** (0.032 * m + 2.7389), 10.0 ** (0.5409 * m - 0.547))
     return L, T
 
 
-def gardner_knopoff(times, mags, lons, lats, fs_time_prop=0.1):
+def gardner_knopoff(times, mags, lons, lats, fs_time_prop=0.1, window="gk"):
     """
     Gardner & Knopoff (1974) Type-1 declustering.
 
@@ -37,6 +48,8 @@ def gardner_knopoff(times, mags, lons, lats, fs_time_prop=0.1):
     mags, lons, lats : np.ndarray of float, same length as times
     fs_time_prop : float, default 0.1
         Foreshock-window proportion. Use 1.0 for symmetric windows.
+    window : {"gk", "gruenthal", "uhrhammer"}
+        Window set, see `gk74_windows`.
 
     Returns
     -------
@@ -50,7 +63,7 @@ def gardner_knopoff(times, mags, lons, lats, fs_time_prop=0.1):
     lons = np.asarray(lons, dtype=float)
     lats = np.asarray(lats, dtype=float)
 
-    L_km, T_days = gk74_windows(mags)
+    L_km, T_days = gk74_windows(mags, window)
 
     cid = np.zeros(n, dtype=int)
     is_main = np.ones(n, dtype=bool)
@@ -77,7 +90,7 @@ def gardner_knopoff(times, mags, lons, lats, fs_time_prop=0.1):
     return GKResult(is_mainshock=is_main, cluster_id=cid)
 
 
-def decluster_catalog(df, fs_time_prop=1.0, from_time=None, min_mag=None):
+def decluster_catalog(df, fs_time_prop=1.0, from_time=None, min_mag=None, window="gk"):
     """
     Run Gardner-Knopoff declustering and return mainshocks only.
 
@@ -90,6 +103,7 @@ def decluster_catalog(df, fs_time_prop=1.0, from_time=None, min_mag=None):
         Skip events before this time (kept in the output as mainshocks).
     min_mag : float, optional
         Skip events below this magnitude (kept in the output as mainshocks).
+    window : {"gk", "gruenthal", "uhrhammer"}
 
     Returns
     -------
@@ -119,6 +133,7 @@ def decluster_catalog(df, fs_time_prop=1.0, from_time=None, min_mag=None):
             lons=sub["lon"].to_numpy(float),
             lats=sub["lat"].to_numpy(float),
             fs_time_prop=fs_time_prop,
+            window=window,
         )
         idx = np.where(mask.to_numpy())[0]
         is_main[idx] = res.is_mainshock

@@ -91,3 +91,8 @@ def test_catalog_preserves_extra_columns():
     })
     out = decluster_catalog(df)
     assert {"id", "class"}.issubset(out.columns)
+
+@pytest.mark.parametrize("window", ["gk", "gruenthal", "uhrhammer"])
+def test_windows_grow_with_magnitude(window):
+    L, T = gk74_windows(np.array([3.0, 5.0, 7.0]), window)
+    assert np.all(np.diff(L) > 0) and np.all(np.diff(T) > 0)

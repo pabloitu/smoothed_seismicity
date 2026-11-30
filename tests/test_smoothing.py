@@ -136,3 +136,50 @@ def test_compute_ssm_length_mismatch_raises():
                     weights=np.array([1.0]),
                     radii=np.array([10.0, 10.0]))
 
+
+
+def test_adaptive_radii_match_brute_force(events_5):
+    from ssm.distances import gc_dist
+    lon, lat = events_5["lon"].to_numpy(), events_5["lat"].to_numpy()
+    d = np.sort(gc_dist(lon[:, None], lat[:, None], lon[None, :], lat[None, :]), axis=1)
+    assert np.allclose(adaptive_radii(events_5, n=2, min_km=0.0), d[:, 2], rtol=1e-6)
+
+
+def test_compute_ssm_chunks_agree(dense_grid):
+    rng = np.random.default_rng(0)
+    ev = pd.DataFrame({"lon": rng.uniform(-71.8, -70.2, 30), "lat": rng.uniform(-33.8, -32.2, 30)})
+    w, r = rng.uniform(0.5, 2, 30), rng.uniform(5, 30, 30)
+    a = compute_ssm(ev, dense_grid, weights=w, radii=r, chunk=1)
+    b = compute_ssm(ev, dense_grid, weights=w, radii=r, chunk=1000)
+    assert np.allclose(a, b)
+
+
+def test_compute_ssm_gauss_conserves(dense_grid):
+    ev = pd.DataFrame({"lon": [-71.0], "lat": [-33.0]})
+    r = compute_ssm(ev, dense_grid, weights=np.array([1.5]), radii=np.array([15.0]), shape="gauss")
+    assert np.isclose(r.sum(), 1.5)
+
+
+def test_grid_cells_outside(dense_grid):
+    from ssm.smoothing import grid_cells
+    i = grid_cells(dense_grid, [-71.0, -60.0], [-33.0, -33.0])
+    assert i[0] >= 0 and i[1] == -1
+
+
+def test_first_max_takes_first_peak():
+    from ssm.smoothing import first_max
+    assert first_max([5, 10, 20, 40], [1.0, 3.0, 2.0, 4.0]) == 10
+
+
+def test_optimize_kernel_skips_outside_events(dense_grid):
+    from ssm.smoothing import optimize_kernel
+    rng = np.random.default_rng(1)
+    n = 60
+    ev = pd.DataFrame({"lon": rng.normal(-71, 0.2, n), "lat": rng.normal(-33, 0.2, n),
+                       "time": pd.date_range("2000-01-01", periods=n, freq="90D")})
+    ev.loc[n - 3:, "lon"] = -60.0
+    res = optimize_kernel(ev, dense_grid, split_date="2010-01-01", candidates=[2, 5, 10], min_km=1.0)
+    assert res["n_test_outside"] == 3
+    assert np.isfinite(res["uniform"])
+    assert all(ll > res["uniform"] for _, ll in res["scores"])
+    assert res["best"] in (2, 5, 10)

@@ -64,6 +64,9 @@ def build_sources(grid, rates, edges, depths, usd, lsd, *,
         tom = PoissonTOM(1.0)
 
     dM = float(np.median(np.diff(edges)))
+    if not np.allclose(np.diff(edges), dM, atol=1e-6):
+        raise ValueError("unequal magnitude bins: EvenlyDiscretizedMFD needs mmax - mmin "
+                         "to be a multiple of the bin width")
     min_mag = float(edges[0]) + dM / 2.0
 
     lon = grid["lon"].to_numpy(float)

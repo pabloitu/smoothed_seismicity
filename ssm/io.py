@@ -141,7 +141,7 @@ def load_ssm_csv(path):
     edges = np.concatenate([lows[:1], highs])
     widths = highs - lows
     dM = round(float(np.median(widths)), 6)
-    if not np.allclose(widths, dM, atol=1e-6):
+    if not np.allclose(widths[:-1], dM, atol=1e-6):
         raise ValueError(f"load_ssm_csv: inconsistent bin widths {np.unique(widths)}")
     rates = df[names].to_numpy(float)
     print(f"load_ssm_csv: {len(df)} cells, {len(names)} bins, dM={dM}")
@@ -152,7 +152,8 @@ def write_ssm_csv(grid, rates, edges, out_path):
     """
     Write lon, lat and per-bin rate columns to CSV.
 
-    Bin column names are 'rate_M{lo:.1f}_{hi:.1f}'.
+    Bin column names are 'rate_M{lo}_{hi}', with as many decimals as the
+    narrowest bin needs (one for 0.1, two for 0.05).
     """
     out = Path(out_path)
     if not {"lon", "lat"}.issubset(grid.columns):
@@ -161,8 +162,10 @@ def write_ssm_csv(grid, rates, edges, out_path):
         raise ValueError("write_ssm_csv: rates length mismatches grid")
 
     df = grid[["lon", "lat"]].copy()
+    dm = float(np.min(np.diff(edges)))
+    nd = max(1, int(np.ceil(-np.log10(dm) - 1e-9)))
     for i in range(rates.shape[1]):
-        df[f"rate_M{edges[i]:.1f}_{edges[i+1]:.1f}"] = rates[:, i]
+        df[f"rate_M{edges[i]:.{nd}f}_{edges[i+1]:.{nd}f}"] = rates[:, i]
     out.parent.mkdir(parents=True, exist_ok=True)
     df.to_csv(out, index=False)
     print(f"write_ssm_csv: {out}")

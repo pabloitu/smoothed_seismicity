@@ -34,3 +34,14 @@ def test_hypocentre_outside_band():
 def test_last_bin_kept_for_mmax():
     rates, src = make()
     assert len(src[0].mfd.occurrence_rates) == rates.shape[1]
+
+
+def test_build_sources_rejects_unequal_bins():
+    import pandas as pd
+    from openquake.hazardlib.scalerel import WC1994
+    from ssm.mfd import truncated_gr
+    g = pd.DataFrame({"lon": [0.0], "lat": [0.0]})
+    r, e = truncated_gr(np.ones(1), 3.0, 1.0, 3.5, 5.24, 0.1)
+    with pytest.raises(ValueError, match="unequal"):
+        build_sources(g, r, e, [10.0], 0.0, 20.0, trt="Active Shallow Crust", msr=WC1994(),
+                      npd=[(1.0, 0.0, 90.0, 0.0)], aspect=1.0)
